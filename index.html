@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f4f3ed"><title>문화 아고라</title><meta name="description" content="학교 축제 웹 포토부스. 여러 컷을 찍고 골라 프레임을 입혀 저장하거나 인쇄합니다."><meta property="og:type" content="website"><meta property="og:title" content="문화 아고라"><meta property="og:description" content="학교 축제 포토부스. 설치·가입 없이 브라우저에서 바로."></head><body>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f4f3ed"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="문화 아고라"><title>문화 아고라</title><meta name="description" content="학교 축제 웹 포토부스. 여러 컷을 찍고 골라 프레임을 입혀 저장하거나 인쇄합니다."><meta property="og:type" content="website"><meta property="og:title" content="문화 아고라"><meta property="og:description" content="학교 축제 포토부스. 설치·가입 없이 브라우저에서 바로."></head><body>
 <style>
 :root{
   --paper:#f4f3ed; --surface:#efeee7; --surface-hi:#e9eddf; --line:#d4d5ca;
@@ -152,6 +152,7 @@ button:disabled{cursor:not-allowed}
 #compose{display:none}
 
 @media(min-width:1000px){#s-start{min-height:640px}}
+@media (pointer:coarse){body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 @media(max-width:800px){
   #pb{padding:0 24px}
   .studio-header{height:84px}
@@ -299,7 +300,9 @@ var CONFIG={
   /* ▼ 인쇄 연결 — 안내서 2단계에서 받은 '웹 앱 URL'을 따옴표 안에 붙여 넣으세요.
        비워 두면 '인쇄 보내기' 단추가 숨겨지고 저장만 됩니다. */
   uploadUrl:"https://script.google.com/macros/s/AKfycbw0CuDu7_Ea4cQzuJKmk2QMSZ4VJQ8SKRaoOHqbKKBehsINc4IIo5KZ6iK4gvdwjA-AXA/exec",
-  uploadKey:"agora2026"        // Code.gs의 KEY와 똑같이 맞추세요
+  uploadKey:"agora2026",       // Code.gs의 KEY와 똑같이 맞추세요
+
+  fullscreen:true              // 태블릿·폰에서 화면을 누르면 전체화면 (false로 하면 끔)
 };
 
 /* 프레임 색: 이름, 단추 점 색(dot), 바탕(bg), 큰 글씨(fg), 작은 글씨(sub), 장식(style: editorial·line·film) */
@@ -659,6 +662,19 @@ $("btn-print").addEventListener("click",sendToPrint);
 $("btn-restart").addEventListener("click",resetAll);
 
 if(!/iPhone|iPad|iPod/i.test(navigator.userAgent)) $("save-hint").style.display="none";
+
+/* 태블릿 전체화면: 화면을 누를 때마다 전체화면이 아니면 다시 전체화면으로 */
+function goFull(){
+  var d=document, el=d.documentElement;
+  if(d.fullscreenElement||d.webkitFullscreenElement) return;
+  var f=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!f) return;
+  try{var r=f.call(el,{navigationUI:"hide"}); if(r&&r.catch) r.catch(function(){});}catch(e){}
+}
+if(CONFIG.fullscreen&&window.matchMedia&&matchMedia("(pointer:coarse)").matches){
+  document.addEventListener("click",goFull,true);
+  document.addEventListener("touchend",goFull,true);
+}
 
 /* 설정 시트에서 값 가져오기 (실패하면 위 CONFIG 그대로 사용) */
 function esc(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
