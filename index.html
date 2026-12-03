@@ -299,7 +299,7 @@ var CONFIG={
 
   /* ▼ 인쇄 연결 — 안내서 2단계에서 받은 '웹 앱 URL'을 따옴표 안에 붙여 넣으세요.
        비워 두면 '인쇄 보내기' 단추가 숨겨지고 저장만 됩니다. */
-  uploadUrl:"https://script.google.com/macros/s/AKfycbw0CuDu7_Ea4cQzuJKmk2QMSZ4VJQ8SKRaoOHqbKKBehsINc4IIo5KZ6iK4gvdwjA-AXA/exec",
+  uploadUrl:"",
   uploadKey:"agora2026",       // Code.gs의 KEY와 똑같이 맞추세요
 
   fullscreen:true              // 태블릿·폰에서 화면을 누르면 전체화면 (false로 하면 끔)
@@ -527,13 +527,16 @@ function renderStrip(ti){
   var T=THEMES[ti], L=LAYOUTS[state.layout], w=L.w,h=L.h, one=L.cols===1;
   face=one?document.createElement("canvas"):compose;   // face: 화면·저장용 한 장
   face.width=w; face.height=h;
-  var x=face.getContext("2d"), m=one?34:60, gap=one?16:24;
-  var top=one?72:110, bottom=one?190:260;
+  /* 인쇄 안전 구역: 여백 없음 인쇄는 사방 1~3mm가 잘릴 수 있어서
+     글씨·선·장식은 모두 가장자리에서 5mm(60px) 이상 안쪽에 둠 (300dpi 기준 1mm≈11.8px) */
+  var EDGE=60;
+  var x=face.getContext("2d"), m=one?76:84, gap=one?16:24;
+  var top=one?110:150, bottom=one?210:280;
   var cw=(w-2*m-gap*(L.cols-1))/L.cols, ch=(h-top-bottom-gap*(L.rows-1))/L.rows;
   x.fillStyle=T.bg;x.fillRect(0,0,w,h);
   x.fillStyle=T.sub;x.textAlign="left";x.font="500 "+(one?15:20)+"px "+SANS;
-  x.fillText(CONFIG.frameHeader,m,top*.55);
-  if(USE_CLASS){x.textAlign="right";x.fillText("NO. "+classCode(),w-m,top*.55);}
+  x.fillText(CONFIG.frameHeader,m,one?82:102);
+  if(USE_CLASS){x.textAlign="right";x.fillText("NO. "+classCode(),w-m,one?82:102);}
   for(var i=0;i<PICK;i++){
     var px=m+(i%L.cols)*(cw+gap),py=top+Math.floor(i/L.cols)*(ch+gap);
     var c=state.shots[state.selected[i]].canvas;
@@ -542,16 +545,17 @@ function renderStrip(ti){
   }
   if(T.style==="film"){
     x.fillStyle=T.fg;
-    for(var y=top;y<h-bottom;y+=48){x.fillRect(9,y,10,22);x.fillRect(w-19,y,10,22);}
+    var hw=one?10:12;
+    for(var y=top;y<h-bottom;y+=48){x.fillRect(EDGE+2,y,hw,22);x.fillRect(w-EDGE-2-hw,y,hw,22);}
   }
-  var base=h-bottom+50;
-  if(T.style==="line"){x.strokeStyle=T.fg;x.lineWidth=1;x.strokeRect(m/2,m/2,w-m,h-m);}
+  var base=h-bottom+(one?44:50);
+  if(T.style==="line"){x.strokeStyle=T.fg;x.lineWidth=2;x.strokeRect(EDGE,EDGE,w-2*EDGE,h-2*EDGE);}
   x.strokeStyle=T.sub;x.lineWidth=1;x.beginPath();x.moveTo(m,base);x.lineTo(w-m,base);x.stroke();
   x.textAlign="left";x.fillStyle=T.fg;x.font="italic "+(one?43:78)+"px "+SERIF;
-  x.fillText(CONFIG.frameTitle,m,base+(one?62:100),w-2*m);
+  x.fillText(CONFIG.frameTitle,m,base+(one?58:100),w-2*m);
   x.font="500 "+(one?16:23)+"px "+SANS;x.fillStyle=T.sub;
-  x.fillText(dateDots()+(USE_CLASS?"  /  "+classCode():""),m,h-(one?35:55));
-  x.textAlign="right";x.fillText(CONFIG.frameFooter,w-m,h-(one?35:55));
+  x.fillText(dateDots()+(USE_CLASS?"  /  "+classCode():""),m,h-(one?68:82));
+  x.textAlign="right";x.fillText(CONFIG.frameFooter,w-m,h-(one?68:82));
   if(one){ /* 스트립은 4×6 용지에 2줄 나란히 → 인쇄 후 반으로 자르기 */
     compose.width=w*2; compose.height=h;
     var cx=compose.getContext("2d"); cx.drawImage(face,0,0); cx.drawImage(face,w,0);
