@@ -317,6 +317,7 @@ var THEMES=[
 ];
 /* ===================================================================== */
 
+var VERSION="v5 (12.04 여백 보정)";
 var TOTAL=8, PICK=4;
 var CELL_W=1040, CELL_H=780;
 var SERIF='"Didot","Bodoni 72","Playfair Display","Noto Serif KR",Georgia,serif';
@@ -334,7 +335,7 @@ function applyNames(){
   $("brand-name").textContent=CONFIG.name;
   $("brand-sub").textContent=CONFIG.nameKo;
   $("brand-inline").textContent=CONFIG.nameKo;
-  $("footer-name").textContent="© "+CONFIG.name;
+  $("footer-name").textContent="© "+CONFIG.name+" · "+VERSION;
   $("stamp").innerHTML=CONFIG.stamp;
   document.querySelectorAll(".mini-print small").forEach(function(s){s.textContent=CONFIG.frameHeader});
 }
