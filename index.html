@@ -527,16 +527,17 @@ function renderStrip(ti){
   var T=THEMES[ti], L=LAYOUTS[state.layout], w=L.w,h=L.h, one=L.cols===1;
   face=one?document.createElement("canvas"):compose;   // face: 화면·저장용 한 장
   face.width=w; face.height=h;
-  /* 인쇄 안전 구역: 여백 없음 인쇄는 사방 1~3mm가 잘릴 수 있어서
-     글씨·선·장식은 모두 가장자리에서 5mm(60px) 이상 안쪽에 둠 (300dpi 기준 1mm≈11.8px) */
-  var EDGE=60;
-  var x=face.getContext("2d"), m=one?76:84, gap=one?16:24;
-  var top=one?110:150, bottom=one?210:280;
+  /* 인쇄 안전 구역 (300dpi 기준 1mm≈11.8px)
+     여백 없음 인쇄는 약 5% 확대돼서 위·아래 약 3.7mm, 양옆 약 2.5mm가 잘림 (DCP-T730DW 실측).
+     잘린 뒤에도 선·장식이 끝에서 약 3mm 떨어져 보이도록: 양옆 EX=5.4mm, 위아래 EY=6.8mm */
+  var EX=64, EY=80;
+  var x=face.getContext("2d"), m=one?80:84, gap=one?16:24;
+  var top=one?126:160, bottom=one?230:300;
   var cw=(w-2*m-gap*(L.cols-1))/L.cols, ch=(h-top-bottom-gap*(L.rows-1))/L.rows;
   x.fillStyle=T.bg;x.fillRect(0,0,w,h);
   x.fillStyle=T.sub;x.textAlign="left";x.font="500 "+(one?15:20)+"px "+SANS;
-  x.fillText(CONFIG.frameHeader,m,one?82:102);
-  if(USE_CLASS){x.textAlign="right";x.fillText("NO. "+classCode(),w-m,one?82:102);}
+  x.fillText(CONFIG.frameHeader,m,one?106:120);
+  if(USE_CLASS){x.textAlign="right";x.fillText("NO. "+classCode(),w-m,one?106:120);}
   for(var i=0;i<PICK;i++){
     var px=m+(i%L.cols)*(cw+gap),py=top+Math.floor(i/L.cols)*(ch+gap);
     var c=state.shots[state.selected[i]].canvas;
@@ -546,16 +547,16 @@ function renderStrip(ti){
   if(T.style==="film"){
     x.fillStyle=T.fg;
     var hw=one?10:12;
-    for(var y=top;y<h-bottom;y+=48){x.fillRect(EDGE+2,y,hw,22);x.fillRect(w-EDGE-2-hw,y,hw,22);}
+    for(var y=top;y<h-bottom;y+=48){x.fillRect(EX+1,y,hw,22);x.fillRect(w-EX-1-hw,y,hw,22);}
   }
   var base=h-bottom+(one?44:50);
-  if(T.style==="line"){x.strokeStyle=T.fg;x.lineWidth=2;x.strokeRect(EDGE,EDGE,w-2*EDGE,h-2*EDGE);}
+  if(T.style==="line"){x.strokeStyle=T.fg;x.lineWidth=2;x.strokeRect(EX,EY,w-2*EX,h-2*EY);}
   x.strokeStyle=T.sub;x.lineWidth=1;x.beginPath();x.moveTo(m,base);x.lineTo(w-m,base);x.stroke();
   x.textAlign="left";x.fillStyle=T.fg;x.font="italic "+(one?43:78)+"px "+SERIF;
   x.fillText(CONFIG.frameTitle,m,base+(one?58:100),w-2*m);
   x.font="500 "+(one?16:23)+"px "+SANS;x.fillStyle=T.sub;
-  x.fillText(dateDots()+(USE_CLASS?"  /  "+classCode():""),m,h-(one?68:82));
-  x.textAlign="right";x.fillText(CONFIG.frameFooter,w-m,h-(one?68:82));
+  x.fillText(dateDots()+(USE_CLASS?"  /  "+classCode():""),m,h-(one?96:104));
+  x.textAlign="right";x.fillText(CONFIG.frameFooter,w-m,h-(one?96:104));
   if(one){ /* 스트립은 4×6 용지에 2줄 나란히 → 인쇄 후 반으로 자르기 */
     compose.width=w*2; compose.height=h;
     var cx=compose.getContext("2d"); cx.drawImage(face,0,0); cx.drawImage(face,w,0);
