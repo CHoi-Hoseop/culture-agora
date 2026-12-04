@@ -121,6 +121,11 @@ button:disabled{cursor:not-allowed}
 #auto-btn{min-width:118px;padding:13px 18px;border-radius:999px;border:1px solid var(--line);font-size:14px;font-weight:600}
 #auto-btn:hover{border-color:var(--accent)}
 #auto-btn.running{border-color:var(--accent);background:var(--surface-hi)}
+.import-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.import-row>*{min-width:150px}
+.import-row[hidden]{display:none}
+.import-row .btn{flex:1;cursor:pointer}
+.import-note{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
 .cam-err{padding:20px 24px;border:1px solid var(--line);border-radius:3px;background:var(--surface);font-size:14px;line-height:1.8;margin-top:4px}
 
 /* 선택 */
@@ -232,6 +237,13 @@ button:disabled{cursor:not-allowed}
       <button id="shutter" aria-label="한 장 촬영"></button>
       <span></span>
     </div>
+    <div class="import-row" id="import-row" hidden>
+      <button class="btn btn-ghost" id="btn-drive-load">☁️ 연습사진 폴더</button>
+      <label class="btn btn-ghost">📁 이 기기에서<input type="file" id="import-file" accept="image/*" multiple hidden></label>
+      <button class="btn btn-ghost" id="btn-import-go" disabled>이 사진으로 고르기</button>
+    </div>
+    <p class="import-note" id="import-status" hidden></p>
+    <p class="import-note" id="import-note" hidden>연습 모드예요. 주소에서 practice를 빼면 이 단추들이 사라져요.</p>
   </section>
 
   <section class="screen" id="s-select">
@@ -324,7 +336,7 @@ var THEMES=[
 ];
 /* ===================================================================== */
 
-var VERSION="v6 (12.04 겨울 프레임)";
+var VERSION="v8 (12.04 드라이브 연습사진)";
 var TOTAL=8, PICK=4;
 var CELL_W=1040, CELL_H=780;
 var SERIF='"Didot","Bodoni 72","Playfair Display","Noto Serif KR",Georgia,serif';
@@ -446,6 +458,7 @@ function pushShot(c){
   state.shots.push({canvas:c,thumb:t.toDataURL("image/jpeg",0.8)});
   renderThumbStrip();
   $("shot-n").textContent=state.shots.length;
+  $("btn-import-go").disabled=state.shots.length<PICK;
   if(state.shots.length>=TOTAL){var session=state.session;setTimeout(function(){if(session===state.session)gotoSelect();},700);}
 }
 function flash(){
@@ -525,7 +538,7 @@ function updatePickUI(){
     picks[i].classList.toggle("sel",order>=0); picks[i].setAttribute("aria-pressed",String(order>=0));
     picks[i].querySelector(".num").textContent=order>=0?order+1:"";
   }
-  $("pick-sub").innerHTML=TOTAL+"컷 중 "+PICK+"컷을 골라 주세요 <b>"+state.selected.length+" / "+PICK+"</b>";
+  $("pick-sub").innerHTML=state.shots.length+"컷 중 "+PICK+"컷을 골라 주세요 <b>"+state.selected.length+" / "+PICK+"</b>";
   $("btn-to-frame").disabled=state.selected.length!==PICK;
 }
 
@@ -705,20 +718,23 @@ function resetAll(){
   setAutoBtn(false);
   state.cancel=true; state.auto=false;
   state.shots=[]; state.selected=[]; state.theme=0;
-  $("shot-n").textContent="0"; renderThumbStrip();
+  $("shot-n").textContent="0"; renderThumbStrip(); $("btn-import-go").disabled=true;
   stopCamera(); show("s-start");
 }
 function reshoot(){
   state.session++;
   state.shots=[]; state.selected=[]; state.cancel=true; state.auto=false;
-  $("shot-n").textContent="0"; setAutoBtn(false);
+  $("shot-n").textContent="0"; setAutoBtn(false); $("btn-import-go").disabled=true;
   renderThumbStrip(); show("s-camera"); startCamera();
 }
 
 /* 이벤트 */
 document.querySelectorAll("[data-layout]").forEach(function(b){b.addEventListener("click",function(){selectLayout(b.dataset.layout);});});
 $("home-link").addEventListener("click",function(e){e.preventDefault();resetAll();});
-$("btn-start").addEventListener("click",function(){renderThumbStrip(); show("s-camera"); startCamera();});
+$("btn-start").addEventListener("click",function(){
+  renderThumbStrip(); show("s-camera"); startCamera();
+  if(PRACTICE&&state.shots.length===0) loadFromDrive();   // 연습 모드: 드라이브 연습사진 자동으로 불러오기
+});
 $("btn-flip").addEventListener("click",function(){
   if(state.auto) return;
   state.facing=state.facing==="user"?"environment":"user"; startCamera();
@@ -739,6 +755,64 @@ $("btn-print").addEventListener("click",sendToPrint);
 $("btn-restart").addEventListener("click",resetAll);
 
 if(!/iPhone|iPad|iPod/i.test(navigator.userAgent)) $("save-hint").style.display="none";
+
+/* 연습 모드: 주소 끝에 ?practice 를 붙이면 갤러리 사진을 불러올 수 있음 */
+var PRACTICE=/[?&]practice/.test(location.search);
+if(PRACTICE){$("import-row").hidden=false;$("import-note").hidden=false;$("import-status").hidden=false;}
+/* 구글 드라이브 '연습사진' 폴더의 사진을 찍은 사진처럼 불러오기 */
+var driveLoading=false;
+function loadFromDrive(){
+  var st=$("import-status");
+  if(!CONFIG.uploadUrl){st.textContent="인쇄 연결(uploadUrl)이 없어서 드라이브 사진을 불러올 수 없어요.";return;}
+  if(driveLoading) return;
+  var room=TOTAL-state.shots.length;
+  if(room<=0){st.textContent="이미 "+TOTAL+"장이 다 찼어요.";return;}
+  driveLoading=true; $("btn-drive-load").disabled=true;
+  var base=CONFIG.uploadUrl+"?key="+encodeURIComponent(CONFIG.uploadKey), session=state.session;
+  st.textContent="연습사진 폴더 확인 중…";
+  function done(msg){driveLoading=false; $("btn-drive-load").disabled=false; if(msg!==undefined) st.textContent=msg;}
+  fetch(base+"&action=practice").then(function(r){return r.json();}).then(function(j){
+    if(!j||!j.ok) throw new Error((j&&j.error)||"목록 오류");
+    var list=j.files.slice(0,room), n=0;
+    if(!list.length){done("연습사진 폴더가 비어 있어요. 드라이브의 '연습사진' 폴더에 사진을 넣고 다시 눌러 주세요.");return;}
+    return list.reduce(function(p,f){return p.then(function(){
+      if(session!==state.session) return;
+      st.textContent="드라이브에서 불러오는 중… "+(++n)+" / "+list.length;
+      return fetch(base+"&action=photo&id="+encodeURIComponent(f.id)).then(function(r){return r.json();}).then(function(k){
+        if(!k||!k.ok) return;
+        var bin=atob(k.data), u=new Uint8Array(bin.length);
+        for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+        return loadShot(new Blob([u],{type:k.mime}));
+      }).catch(function(){});
+    });},Promise.resolve()).then(function(){
+      if(session!==state.session){done();return;}
+      done(state.shots.length+"장을 불러왔어요."+(state.shots.length<PICK?" "+PICK+"장 이상 있어야 고를 수 있어요.":""));
+      if(state.shots.length>=PICK&&state.shots.length<TOTAL) gotoSelect();   // 꽉 차면 pushShot이 알아서 넘어감
+    });
+  }).catch(function(e){done("연습사진을 불러오지 못했어요 ("+e.message+")");});
+}
+$("btn-drive-load").addEventListener("click",loadFromDrive);
+function loadShot(f){
+  return new Promise(function(res){
+    var url=URL.createObjectURL(f), img=new Image();
+    img.onload=function(){
+      var c=document.createElement("canvas"); c.width=CELL_W; c.height=CELL_H;
+      var iw=img.naturalWidth, ih=img.naturalHeight, s=Math.max(CELL_W/iw,CELL_H/ih), cw=CELL_W/s, ch=CELL_H/s;
+      c.getContext("2d").drawImage(img,(iw-cw)/2,(ih-ch)/2,cw,ch,0,0,CELL_W,CELL_H);
+      URL.revokeObjectURL(url);
+      if(state.shots.length<TOTAL) pushShot(c);
+      res();
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);res();};
+    img.src=url;
+  });
+}
+$("import-file").addEventListener("change",function(e){
+  var files=[].slice.call(e.target.files||[]).slice(0,TOTAL-state.shots.length);
+  e.target.value="";
+  files.reduce(function(p,f){return p.then(function(){return loadShot(f);});},Promise.resolve());
+});
+$("btn-import-go").addEventListener("click",function(){if(state.shots.length>=PICK){state.session++;gotoSelect();}});
 
 /* 태블릿 전체화면: 화면을 누를 때마다 전체화면이 아니면 다시 전체화면으로 */
 function goFull(){
